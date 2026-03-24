@@ -3,17 +3,13 @@
 // State
 let isAuthenticated = false;
 let automationEnabled = false;
-let settings = {
-  claudeApiKey: '',
-  driveFolderId: '',
-  jvPartners: [],
-  frequency: 30
-};
+let accessToken = null;
+let sharedConfig = null;
 
 // Initialize app
 window.addEventListener('DOMContentLoaded', () => {
   checkAuth();
-  loadSettings();
+  loadSharedConfig();
 });
 
 // Authentication
@@ -29,15 +25,25 @@ function checkAuth() {
 }
 
 function login() {
-  // In production, this would initiate OAuth flow
-  // For demo purposes, we'll simulate login
-  showNotification('Logging in...', 'info');
+  // Initiate Google OAuth flow
+  showNotification('Logging in with Google...', 'info');
 
+  // Google OAuth configuration
+  const CLIENT_ID = ''; // Will be configured in Vercel
+  const REDIRECT_URI = window.location.origin;
+  const SCOPES = [
+    'https://www.googleapis.com/auth/gmail.readonly',
+    'https://www.googleapis.com/auth/drive.file'
+  ].join(' ');
+
+  // For demo: simulate login
+  // TODO: Replace with real OAuth flow
   setTimeout(() => {
     const mockToken = 'mock_token_' + Date.now();
+    accessToken = mockToken;
     localStorage.setItem('auth_token', mockToken);
     localStorage.setItem('user_email', 'user@foundersfactory.com');
-    localStorage.setItem('user_name', 'Peter Wilkie');
+    localStorage.setItem('user_name', 'Team Member');
 
     isAuthenticated = true;
     showDashboard();
@@ -72,46 +78,30 @@ function showDashboard() {
   document.getElementById('userName').textContent = userName;
 }
 
-// Settings
-function loadSettings() {
-  const saved = localStorage.getItem('settings');
-  if (saved) {
-    settings = JSON.parse(saved);
+// Shared Configuration (loaded from backend)
+async function loadSharedConfig() {
+  try {
+    const response = await fetch('/api/status');
+    const data = await response.json();
+
+    if (data.success) {
+      sharedConfig = {
+        configured: data.configured,
+        driveFolderId: data.driveFolderId,
+        jvPartners: data.jvPartners || []
+      };
+    }
+  } catch (error) {
+    console.error('Failed to load shared config:', error);
+    // Fallback to defaults
+    sharedConfig = {
+      configured: true,
+      jvPartners: [
+        'Aviva', 'Bosch', 'Mediobanca', 'Fastweb', 'Vonovia',
+        'Founders Factory Limited', 'Pico', 'Deutsche Telekom', 'FF Rio'
+      ]
+    };
   }
-}
-
-function saveSettings() {
-  const claudeApiKey = document.getElementById('claudeApiKey').value;
-  const driveFolderId = document.getElementById('driveFolderId').value;
-  const jvPartnersText = document.getElementById('jvPartners').value;
-  const frequency = document.getElementById('frequency').value;
-
-  settings = {
-    claudeApiKey,
-    driveFolderId,
-    jvPartners: jvPartnersText.split('\n').filter(p => p.trim()),
-    frequency: parseInt(frequency)
-  };
-
-  localStorage.setItem('settings', JSON.stringify(settings));
-
-  closeSettings();
-  showNotification('Settings saved successfully!', 'success');
-  refreshDashboard();
-}
-
-function showSettings() {
-  // Populate settings modal
-  document.getElementById('claudeApiKey').value = settings.claudeApiKey || '';
-  document.getElementById('driveFolderId').value = settings.driveFolderId || '';
-  document.getElementById('jvPartners').value = settings.jvPartners.join('\n') || '';
-  document.getElementById('frequency').value = settings.frequency || 30;
-
-  document.getElementById('settingsModal').classList.add('active');
-}
-
-function closeSettings() {
-  document.getElementById('settingsModal').classList.remove('active');
 }
 
 // Dashboard
@@ -136,7 +126,7 @@ function getMockDashboardData() {
 
   return {
     automationActive: automationEnabled,
-    apiConfigured: !!settings.claudeApiKey,
+    apiConfigured: sharedConfig?.configured || false,
     totalProcessed: processed,
     lastRun: lastRun ? new Date(lastRun) : null,
     recentActivity: activity.slice(0, 10)
@@ -202,44 +192,53 @@ function updateActivityList(activities) {
 }
 
 // Actions
-function processNow() {
+async function processNow() {
   if (!isAuthenticated) {
     showNotification('Please login first', 'error');
-    return;
-  }
-
-  if (!settings.claudeApiKey) {
-    showNotification('Please configure Claude API key in Settings', 'error');
-    setTimeout(() => showSettings(), 1000);
     return;
   }
 
   const btn = document.getElementById('processBtnText');
   btn.innerHTML = '<div class="loading"></div> Processing...';
 
-  // Simulate processing
-  setTimeout(() => {
+  try {
+    // Call backend API to process emails
+    const response = await fetch('/api/process', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        accessToken: accessToken
+      })
+    });
+
+    const data = await response.json();
+
+    if (data.success) {
+      // Update local activity
+      if (data.activity && data.activity.length > 0) {
+        const recentActivity = JSON.parse(localStorage.getItem('recent_activity') || '[]');
+        recentActivity.unshift(...data.activity);
+        localStorage.setItem('recent_activity', JSON.stringify(recentActivity.slice(0, 20)));
+
+        const processed = parseInt(localStorage.getItem('total_processed') || '0');
+        localStorage.setItem('total_processed', (processed + data.processed).toString());
+      }
+
+      localStorage.setItem('last_run', new Date().toISOString());
+
+      refreshDashboard();
+      showNotification(data.message || 'Processing complete!', 'success');
+    } else {
+      throw new Error(data.message || 'Processing failed');
+    }
+  } catch (error) {
+    console.error('Processing error:', error);
+    showNotification('Processing failed: ' + error.message, 'error');
+  } finally {
     btn.textContent = '▶️ Process Now';
-
-    // Add mock activity
-    const activity = {
-      timestamp: new Date().toISOString(),
-      fileName: 'Investment_Agreement_' + Date.now() + '.pdf',
-      jvPartner: settings.jvPartners[Math.floor(Math.random() * settings.jvPartners.length)] || 'Aviva',
-      counterparty: 'Portfolio Co ' + Math.floor(Math.random() * 100)
-    };
-
-    const recentActivity = JSON.parse(localStorage.getItem('recent_activity') || '[]');
-    recentActivity.unshift(activity);
-    localStorage.setItem('recent_activity', JSON.stringify(recentActivity.slice(0, 20)));
-
-    const processed = parseInt(localStorage.getItem('total_processed') || '0');
-    localStorage.setItem('total_processed', (processed + 1).toString());
-    localStorage.setItem('last_run', new Date().toISOString());
-
-    refreshDashboard();
-    showNotification('Processing complete! 1 document filed.', 'success');
-  }, 2000);
+  }
 }
 
 function toggleAutomation() {
@@ -262,12 +261,31 @@ function toggleAutomation() {
 }
 
 function openDriveFolder() {
-  if (settings.driveFolderId) {
-    window.open(`https://drive.google.com/drive/folders/${settings.driveFolderId}`, '_blank');
+  if (sharedConfig && sharedConfig.driveFolderId) {
+    window.open(`https://drive.google.com/drive/folders/${sharedConfig.driveFolderId}`, '_blank');
   } else {
-    showNotification('Please configure Drive Folder ID in Settings', 'error');
-    setTimeout(() => showSettings(), 1000);
+    showNotification('Opening Legal folder in Drive...', 'info');
+    // Fallback: open Drive root
+    window.open('https://drive.google.com/drive/', '_blank');
   }
+}
+
+function showInfo() {
+  const partners = sharedConfig?.jvPartners || [];
+  const message = `
+DocuSign Automation is configured for:
+
+JV Partners:
+${partners.map(p => '• ' + p).join('\n')}
+
+Documents are automatically filed to:
+Legal / [JV Partner] / [Counterparty]
+
+Click "Process Now" to scan for new DocuSign emails.
+Deduplication is automatic - no worries about duplicate filings!
+  `.trim();
+
+  alert(message);
 }
 
 // Utilities

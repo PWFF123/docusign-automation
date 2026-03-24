@@ -14,7 +14,7 @@
         <span class="logo-icon">📁</span>
         <div class="logo-text">
           <h1>DocuSign Automation</h1>
-          <p>Founders Factory Legal</p>
+          <p>Founders Factory Legal • Shared Team Access</p>
         </div>
       </div>
       <div class="user-section" id="userSection">
@@ -126,11 +126,11 @@
                 </div>
               </button>
 
-              <button class="action-btn" onclick="showSettings()">
-                <span class="action-icon">⚙️</span>
+              <button class="action-btn" onclick="showInfo()">
+                <span class="action-icon">ℹ️</span>
                 <div class="action-text">
-                  <div class="action-title">Settings</div>
-                  <div class="action-desc">Configure automation</div>
+                  <div class="action-title">Configuration</div>
+                  <div class="action-desc">View setup details</div>
                 </div>
               </button>
 
@@ -150,55 +150,6 @@
     </div>
   </main>
 
-  <!-- Settings Modal -->
-  <div class="modal" id="settingsModal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>⚙️ Settings</h2>
-        <button class="modal-close" onclick="closeSettings()">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="setting-group">
-          <label>🔑 Claude API Key</label>
-          <input type="password" id="claudeApiKey" placeholder="sk-ant-..." />
-          <small>Get your API key from <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></small>
-        </div>
-
-        <div class="setting-group">
-          <label>📁 Google Drive Folder ID</label>
-          <input type="text" id="driveFolderId" placeholder="Folder ID from Drive URL" />
-          <small>The ID from your Legal folder URL in Google Drive</small>
-        </div>
-
-        <div class="setting-group">
-          <label>🏢 JV Partners (one per line)</label>
-          <textarea id="jvPartners" rows="6">Aviva
-Bosch
-Mediobanca
-Fastweb
-Vonovia
-Founders Factory Limited
-Pico
-Deutsche Telekom
-FF Rio</textarea>
-        </div>
-
-        <div class="setting-group">
-          <label>⏱️ Processing Frequency</label>
-          <select id="frequency">
-            <option value="15">Every 15 minutes</option>
-            <option value="30" selected>Every 30 minutes</option>
-            <option value="60">Every hour</option>
-            <option value="180">Every 3 hours</option>
-          </select>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-secondary" onclick="closeSettings()">Cancel</button>
-        <button class="btn-primary" onclick="saveSettings()">💾 Save Settings</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Notification Container -->
   <div id="notifications"></div>
